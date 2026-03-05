@@ -60,6 +60,24 @@ export const apiClient = {
   },
 
   createTransaction: async (apiKey: string, amount: number, description: string) => {
-    // POST /transactions with API key, transaction data
+    const response = await fetch(`${API_BASE}/transactions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': apiKey,
+      },
+      body: JSON.stringify({ amount, description }),
+    });
+    if (!response.ok) {
+      switch (response.status) {
+        case 402:
+          throw new Error('Payment Required: Insufficient funds');
+        case 401:
+          throw new Error('Unauthorized: Invalid or missing API key');
+        default:
+          throw new Error('Failed to create transaction');
+      }
+    }
+    return response.json();
   }
 }

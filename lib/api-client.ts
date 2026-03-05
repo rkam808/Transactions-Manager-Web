@@ -44,7 +44,19 @@ export const apiClient = {
   },
 
   fetchTransactions: async (apiKey: string) => {
-    // GET /transactions with API key
+    const response = await fetch(`${API_BASE}/transactions`, {
+      headers: {
+        'Content-Type': 'application/json',
+        'apikey': apiKey,
+      },
+    });
+    if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error('Unauthorized: Invalid or missing API key');
+      }
+      throw new Error('Failed to fetch transactions');
+    }
+    return response.json();
   },
 
   createTransaction: async (apiKey: string, amount: number, description: string) => {

@@ -43,8 +43,8 @@ export const apiClient = {
     return response.json()
   },
 
-  fetchTransactions: async (apiKey: string) => {
-    const response = await fetch(`${API_BASE}/transactions`, {
+  fetchTransactions: async (apiKey: string, sortBy = 'created_at', sortOrder = 'desc') => {
+    const response = await fetch(`${API_BASE}/transactions?sort_by=${sortBy}&sort_order=${sortOrder}`, {
       headers: {
         'Content-Type': 'application/json',
         'apikey': apiKey,

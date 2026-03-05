@@ -4,23 +4,38 @@ import { authOptions } from '../api/auth/[...nextauth]/route';
 import Link from 'next/link';
 import { apiClient, Transaction } from '../../lib/api-client';
 
-export default async function TransactionsPage() {
-  const session = await getServerSession(authOptions);
+export default async function TransactionsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sort_by?: string; sort_order?: string }>;
+}) {
 
   // Potential Optimization: Session checks could be abstracted to wrapper
+  const session = await getServerSession(authOptions);
 
   if (!session || !('apiKey' in session.user!)) {
     redirect('/login');
   }
 
+  const resolvedParams = await searchParams;
+
   const apiKey = session.user.apiKey;
+  const currentSort = resolvedParams.sort_by || 'created_at';
+  const currentDir = resolvedParams.sort_order || 'desc';
 
   let transactions: Transaction[] = [];
   try {
-    transactions = await apiClient.fetchTransactions(apiKey);
+    transactions = await apiClient.fetchTransactions(apiKey, currentSort, currentDir);
   } catch (error) {
     console.error('Error fetching transactions:', error);
   }
+
+  const toggleDir = (column: string) => {
+    if (currentSort === column) {
+      return currentDir === 'asc' ? 'desc' : 'asc';
+    }
+    return 'desc';
+  };
 
   return (
     <div className="flex flex-col items-center min-h-screen bg-gray-100 p-8">
@@ -33,6 +48,24 @@ export default async function TransactionsPage() {
         </div>
 
         <h2 className="text-xl font-semibold text-gray-800">Your Transactions</h2>
+
+        <div className="flex gap-4 mb-4 p-4 bg-gray-50 border rounded-lg">
+          <span className="font-semibold text-gray-700">Sort by:</span>
+
+          <Link
+            href={`/transactions?sort_by=created_at&sort_order=${toggleDir('created_at')}`}
+            className={`hover:text-black transition ${currentSort === 'created_at' ? 'text-black font-bold underline' : 'text-gray-500'}`}
+          >
+            Date {currentSort === 'created_at' && (currentDir === 'asc' ? '↑' : '↓')}
+          </Link>
+
+          <Link
+            href={`/transactions?sort_by=amount&sort_order=${toggleDir('amount')}`}
+            className={`hover:text-black transition ${currentSort === 'amount' ? 'text-black font-bold underline' : 'text-gray-500'}`}
+          >
+            Amount {currentSort === 'amount' && (currentDir === 'asc' ? '↑' : '↓')}
+          </Link>
+        </div>
 
         {transactions.length === 0 ? (
           <p className="mt-4 text-gray-500">No transactions yet.</p>

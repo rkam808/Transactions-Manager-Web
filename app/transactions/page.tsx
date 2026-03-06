@@ -2,12 +2,12 @@ import { getServerSession } from 'next-auth';
 import { redirect } from 'next/navigation';
 import { authOptions } from '../api/auth/[...nextauth]/route';
 import Link from 'next/link';
-import { apiClient, Transaction } from '../../lib/api-client';
+import { apiClient, PagyMeta, Transaction } from '../../lib/api-client';
 
 export default async function TransactionsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ sort_by?: string; sort_order?: string }>;
+  searchParams: Promise<{ page?: number; sort_by?: string; sort_order?: string }>;
 }) {
 
   // Potential Optimization: Session checks could be abstracted to wrapper
@@ -20,12 +20,17 @@ export default async function TransactionsPage({
   const resolvedParams = await searchParams;
 
   const apiKey = session.user.apiKey;
+  const currentPage = resolvedParams.page || 1;
   const currentSort = resolvedParams.sort_by || 'created_at';
   const currentDir = resolvedParams.sort_order || 'desc';
 
   let transactions: Transaction[] = [];
+  let metadata: PagyMeta | null = null;
+
   try {
-    transactions = await apiClient.fetchTransactions(apiKey, currentSort, currentDir);
+    const response = await apiClient.fetchTransactions(apiKey, currentPage, currentSort, currentDir);
+    transactions = response.data;
+    metadata = response.metadata;
   } catch (error) {
     console.error('Error fetching transactions:', error);
   }
@@ -86,6 +91,31 @@ export default async function TransactionsPage({
             ))}
           </ul>
         )}
+
+        { metadata && (
+          <p className="mt-4 text-sm text-gray-500">
+            Page {metadata.page} of {metadata.pages} ({metadata.count} transactions)
+          </p>
+        )}
+        <div className="flex justify-center items-center gap-6 mt-12 pb-10">
+          {typeof metadata?.prev === 'number' && (
+            <Link
+              href={`/transactions?page=${metadata.prev}&sort_by=${currentSort}&sort_order=${currentDir}`}
+              className="px-6 py-2 bg-white border border-gray-300 rounded-full shadow-sm text-blue-600 font-medium hover:bg-blue-50 transition-colors"
+            >
+              ← Previous
+            </Link>
+          )}
+
+          {typeof metadata?.next === 'number' && (
+            <Link
+              href={`/transactions?page=${metadata.next}&sort_by=${currentSort}&sort_order=${currentDir}`}
+              className="px-6 py-2 bg-white border border-gray-300 rounded-full shadow-sm text-blue-600 font-medium hover:bg-blue-50 transition-colors"
+            >
+              Next →
+            </Link>
+          )}
+        </div>
       </div>
     </div>
   );
